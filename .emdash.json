@@ -1,0 +1,9 @@
+{
+  "setupScript": "composer install",
+  "runScript": "php artisan serve --port=$EMDASH_PORT",
+  "preservePatterns": [
+    ".env",
+    ".env.local",
+    "database/database.sqlite"
+  ]
+}

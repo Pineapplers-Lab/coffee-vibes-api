@@ -1,0 +1,42 @@
+name: LLM Review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Review PR against project rules
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          claude -p "You are reviewing PR #${{ github.event.number }} for the coffee-vibes-api project.
+          Read CLAUDE.md for coding rules. The PROJECT.md with full product context lives in the coffee-vibes-vue repo.
+          Review the changed files for: coding style compliance (invokable controllers, Form Requests, Eloquent),
+          security issues, missing error handling, architecture violations, and scope creep.
+          Post a concise summary as a PR comment using: gh pr comment ${{ github.event.number }} --body '<your review>'
+          If critical issues found, run: gh pr edit ${{ github.event.number }} --add-label needs-human-review" \
+          --allowedTools 'Read' 'Bash(gh *)' \
+          --max-turns 10 \
+          --max-budget-usd 0.50
+
+  auto-merge:
+    needs: [review]
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'needs-human-review') }}
+    steps:
+      - name: Auto-merge clean PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge ${{ github.event.number }} --auto --squash
